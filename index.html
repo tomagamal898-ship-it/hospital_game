@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مستشفى الانفيكشن - محاكاة حقيقية</title>
+<style>
+*{box-sizing:border-box;font-family:'Segoe UI',Tahoma}body{margin:0;background:#0f172a;color:#fff;overflow:hidden}
+#app{height:100vh;display:flex;flex-direction:column}
+#top{background:#0ea5e9;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+#top b{font-size:16px}.pill{background:#fff;color:#111;padding:6px 12px;border-radius:20px;font-weight:bold;font-size:13px}
+#scene{flex:1;position:relative;background-size:cover;background-position:center;display:flex;flex-direction:column;justify-content:flex-end}
+#scene::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.75),transparent 55%)}
+#loc{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:8px 16px;border-radius:20px;font-weight:bold;z-index:3;white-space:nowrap;font-size:14px}
+#story{position:relative;z-index:2;padding:16px}
+#story h2{margin:0 0 6px;font-size:22px;text-shadow:0 2px 8px #000}
+#story p{margin:0 0 12px;color:#e2e8f0;font-size:14px;line-height:1.6}
+#actions{position:relative;z-index:2;padding:0 16px 16px;display:grid;gap:10px}
+.btn{border:none;padding:14px;border-radius:14px;font-weight:bold;font-size:15px;cursor:pointer;text-align:center}
+.blue{background:#0ea5e9;color:#fff}.green{background:#22c55e;color:#fff}.white{background:#fff;color:#111}.orange{background:#f59e0b;color:#fff}.purple{background:#a855f7;color:#fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#me{position:absolute;bottom:170px;left:16px;z-index:3;text-align:center}
+#me .avatar{width:64px;height:64px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:36px;border:3px solid #0ea5e9;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#me small{background:rgba(0,0,0,.7);padding:3px 8px;border-radius:10px;font-size:11px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:16px;overflow:auto}.overlay.open{display:flex}
+.panel{background:#fff;color:#111;width:100%;max-width:520px;border-radius:18px;padding:16px;margin:auto}
+.ppe{display:inline-block;margin:4px;padding:9px 11px;border:2px solid #ddd;border-radius:12px;cursor:pointer;background:#f8fafc;font-size:14px}.ppe.sel{border-color:#22c55e;background:#dcfce7}
+.step{background:#f1f5f9;padding:11px;border-radius:10px;margin:6px 0;cursor:pointer}.step.done{background:#dcfce7}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:20px;font-weight:bold;display:none;z-index:100;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.badge{display:inline-block;padding:4px 10px;border-radius:20px;color:#fff;font-size:12px;font-weight:bold}
+</style></head>
+<body>
+<div id="app">
+<div id="top"><b>🏥 مستشفى الانفيكشن</b><div class="pill">النقط: <span id="score">0</span> | خف: <span id="cured">0</span></div></div>
+<div id="scene">
+<div id="loc">📍 قدام المستشفى</div>
+<div id="me"><div class="avatar">👩‍⚕️</div><br><small>انتي - توما</small></div>
+<div id="story"><h2 id="title">أهلا بيكي يا توما</h2><p id="desc">انتي واقفة قدام المستشفى بره خالص. الجو حلو، والناس داخلة طالعة. هتدخلي؟</p></div>
+<div id="actions"></div>
+</div>
+</div>
+<div id="toast"></div>
+
+<!-- الأسانسير -->
+<div class="overlay" id="elev"><div class="panel"><h3>🛗 الأسانسير</h3><p>دوسي على الدور اللي عايزة تطلعيه:</p>
+<div class="grid2">
+<button class="btn blue" onclick="goFloor(1)">الدور 1<br><small>باطنة - جراحة</small></button>
+<button class="btn purple" onclick="goFloor(2)">الدور 2<br><small>عناية - عمليات</small></button>
+<button class="btn orange" onclick="goFloor(3)">الدور 3<br><small>عزل - أطفال</small></button>
+<button class="btn white" onclick="closeO('elev')">رجوع للريسبشن</button>
+</div></div></div>
+
+<!-- كارت المريض -->
+<div class="overlay" id="pat"><div class="panel">
+<div style="display:flex;justify-content:space-between"><h3 id="pName"></h3><button class="btn" style="background:#334155;color:#fff" onclick="closeO('pat')">X</button></div>
+<div id="pInfo"></div>
+<div style="background:#fef3c7;padding:10px;border-radius:10px;margin:10px 0"><b>التشخيص:</b> <span id="pDiag"></span><br><b>محتاج:</b> <span id="pNeed"></span></div>
+<b>1️⃣ البسي الواقيات بالترتيب الصح:</b><div id="ppeArea"></div>
+<button class="btn blue" style="width:100%;margin-top:8px" onclick="confirmPPE()">تأكيد الواقيات ➡</button>
+<div id="procArea" style="display:none"><b>2️⃣ الاجراء بالترتيب:</b><div id="stepsArea"></div></div>
+<div id="pLog" style="background:#0f172a;color:#a5f3fc;padding:10px;border-radius:10px;margin-top:10px">...</div>
+</div></div>
+
+<script>
+let score=0,cured=0,currentFloor=0,currentDept='',cur=null,stepIdx=0,ppePicked=[];
+const IMG={
+outside:"https://images.unsplash.com/photo-1586773860418-d37222d8fce3?w=900&q=80",
+reception:"https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=900&q=80",
+elevator:"https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=900&q=80",
+corridor:"https://images.unsplash.com/photo-1519494140681-8b17d830a3e4?w=900&q=80",
+room:"https://images.unsplash.com/photo-1516549655169-df83a0774514?w=900&q=80",
+icu:"https://images.unsplash.com/photo-1516549655169-df83a0774514?w=900&q=80",
+or:"https://images.unsplash.com/photo-1551601651-2a8555f1a136?w=900&q=80",
+isolation:"https://images.unsplash.com/photo-1584982751601-97dcc096659c?w=900&q=80"
+};
+function setScene(img,loc,title,desc,actions){
+let s=document.getElementById('scene'); s.style.backgroundImage=`url(${img})`;
+document.getElementById('loc').innerText=loc; document.getElementById('title').innerText=title; document.getElementById('desc').innerText=desc;
+let a=document.getElementById('actions'); a.innerHTML=''; actions.forEach(b=>{let btn=document.createElement('button'); btn.className='btn '+b.cls; btn.innerHTML=b.text; btn.onclick=b.fn; a.appendChild(btn);});
+}
+function toast(t){let e=document.getElementById('toast'); e.innerText=t; e.style.display='block'; setTimeout(()=>e.style.display='none',2200)}
+function upd(){document.getElementById('score').innerText=score; document.getElementById('cured').innerText=cured}
+function closeO(id){document.getElementById(id).classList.remove('open')}
+
+// البداية - قدام المستشفى
+function start(){
+setScene(IMG.outside,"📍 قدام المستشفى بره","أهلا بيكي يا توما 👩‍⚕️","انتي واقفة قدام المستشفى. مبنى كبير، وناس داخلة طالعة. جاهزة تبدأي الشيفت؟",
+[{text:"ادخلي المستشفى 🚪",cls:"green",fn:goReception}]);
+}
+function goReception(){
+setScene(IMG.reception,"📍 الريسبشن الرئيسي","الريسبشن الرئيسي","عديتي الباب، ودخلتي الريسبشن. موظف الاستقبال قدامك، والناس قاعدة مستنية. الأسانسير على يمينك.",
+[{text:"اركبي الأسانسير 🛗",cls:"blue",fn:()=>document.getElementById('elev').classList.add('open')},
+{text:"اخرجي بره تاني",cls:"white",fn:start}]);
+}
+function goFloor(f){
+closeO('elev'); currentFloor=f; currentDept='';
+let map={1:["قسم الباطنة","قسم الجراحة"],2:["العناية المركزة","قسم العمليات"],3:["قسم العزل","قسم الأطفال"]};
+let depts=map[f];
+setScene(IMG.corridor,"📍 الدور "+f+" - الطرقة","وصلتي الدور "+f+" 🛗","نزلتي من الأسانسير. قدامك مساحة، على يمينك: "+depts[1]+"، وعلى شمالك: "+depts[0]+". هتدخلي انهي؟",
+[{text:"ادخلي "+depts[1]+" ➡",cls:"blue",fn:()=>goDept(depts[1])},
+{text:"ادخلي "+depts[0]+" ⬅",cls:"purple",fn:()=>goDept(depts[0])},
+{text:"انزلي الريسبشن تاني 🛗",cls:"white",fn:goReception}]);
+}
+function goDept(dept){
+currentDept=dept;
+let img=dept.includes("عمليات")?IMG.or:dept.includes("عناية")?IMG.icu:dept.includes("عزل")?IMG.isolation:IMG.corridor;
+setScene(img,"📍 "+dept+" - ريسبشن القسم","دخلتي "+dept,"عديتي ريسبشن القسم الخاص بيه. الممرضة بتاعة القسم سلمت عليكي. الغرف على اليمين والشمال، 6 غرف.",
+[{text:"اختاري غرفة وادخلي 🚪",cls:"green",fn:chooseRoom},
+{text:"ارجعي للطرقة",cls:"white",fn:()=>goFloor(currentFloor)}]);
+}
+function chooseRoom(){
+let r=prompt("غرف "+currentDept+":\nاختاري غرفة من 1 لـ 6");
+if(!r||r<1||r>6) return;
+openPatient(currentDept,parseInt(r));
+}
+
+// بيانات المرضى
+const DATA={
+"قسم الباطنة":[{diag:"التهاب مسالك بولية UTI",need:"تركيب قسطرة بولية",ppe:["غسيل الأيدي","جاون","جوانتي"],steps:["غسيل الأيدي","لبس الجاون","لبس الجوانتي","تركيب القسطرة معقمة","خلع الواقيات","غسيل الأيدي"]},{diag:"التهاب رئوي",need:"حقن مضاد حيوي",ppe:["غسيل الأيدي","جوانتي"],steps:["غسيل الأيدي","لبس الجوانتي","إعطاء الحقن","خلع الجوانتي","غسيل الأيدي"]},{diag:"سكر مرتفع - قدم سكري",need:"غيار على الجرح",ppe:["غسيل الأيدي","جاون","جوانتي"],steps:["غسيل الأيدي","لبس الجاون","لبس الجوانتي","غيار معقم","خلع الواقيات","غسيل الأيدي"]}],
+"قسم الجراحة":[{diag:"ما بعد عملية الزائدة",need:"غيار على الجرح الجراحي",ppe:["غسيل الأيدي","ماسك","جوانتي"],steps:["غسيل الأيدي","لبس الماسك","لبس الجوانتي","غيار معقم","خلع الواقيات","غسيل الأيدي"]},{diag:"كسر - ما بعد التثبيت",need:"متابعة الجرح",ppe:["غسيل الأيدي","ماسك","جوانتي"],steps:["غسيل الأيدي","لبس الماسك","لبس الجوانتي","فحص الجرح","خلع الواقيات","غسيل الأيدي"]}],
+"العناية المركزة":[{diag:"فشل تنفسي - على جهاز تنفس",need:"تشفيط + VAP Bundle",ppe:["غسيل الأيدي","جاون","ماسك","فيس شيلد","جوانتي"],steps:["غسيل الأيدي","لبس الجاون","لبس الماسك","لبس الفيس شيلد","لبس الجوانتي","رفع رأس السرير 30-45°","تشفيط معقم","عناية فم بالكلورهيكسيدين","خلع الواقيات","غسيل الأيدي"]},{diag:"تسمم دموي Sepsis",need:"سحب مزرعة دم + حقن",ppe:["غسيل الأيدي","جاون","ماسك","جوانتي"],steps:["غسيل الأيدي","لبس الجاون","لبس الماسك","لبس الجوانتي","سحب المزرعة معقمة","إعطاء المضاد","خلع الواقيات","غسيل الأيدي"]}],
+"قسم العمليات":[{diag:"ما قبل عملية - تحضير",need:"تجهيز المريض للعمليات",ppe:["غسيل الأيدي","غطاء رأس","ماسك","جوانتي"],steps:["غسيل الأيدي","لبس غطاء الرأس","لبس الماسك","لبس الجوانتي","تحضير الجلد","غسيل الأيدي"]},{diag:"ما بعد عملية - غيار",need:"غيار على الجرح",ppe:["غسيل الأيدي","غطاء رأس","ماسك","جوانتي معقم"],steps:["غسيل الأيدي","لبس غطاء الرأس","لبس الماسك","لبس الجوانتي المعقم","غيار معقم","خلع الواقيات","غسيل الأيدي"]}],
+"قسم العزل":[{diag:"درن رئوي TB - عزل هوائي",need:"إعطاء علاج + متابعة",ppe:["غسيل الأيدي","ماسك N95","جاون","جوانتي"],steps:["غسيل الأيدي","لبس N95","لبس الجاون","لبس الجوانتي","دخول العزل - باب مقفول","إعطاء العلاج","خلع الواقيات داخل الغرفة","غسيل الأيدي"]},{diag:"MRSA - عزل تلامسي",need:"غيار على خراج",ppe:["غسيل الأيدي","جاون","جوانتي"],steps:["غسيل الأيدي","لبس الجاون","لبس الجوانتي","غيار معقم","خلع الواقيات داخل الغرفة","غسيل الأيدي"]},{diag:"C.diff - عزل تلامسي",need:"متابعة + غيار",ppe:["غسيل الأيدي","جاون","جوانتي"],steps:["غسيل الأيدي بالماء والصابون","لبس الجاون","لبس الجوانتي","التعامل مع المريض","خلع الواقيات","غسيل الأيدي بالماء والصابون"]}],
+"قسم الأطفال":[{diag:"نزلة معوية - إسهال",need:"تركيب محلول وريدي",ppe:["غسيل الأيدي","جوانتي"],steps:["غسيل الأيدي","لبس الجوانتي","تركيب الكانيولا","خلع الجوانتي","غسيل الأيدي"]},{diag:"التهاب رئوي - طفل",need:"حقن مضاد حيوي",ppe:["غسيل الأيدي","جوانتي"],steps:["غسيل الأيدي","لبس الجوانتي","إعطاء الحقن","خلع الجوانتي","غسيل الأيدي"]}]
+};
+const M=["أحمد","محمد","علي","كريم","يوسف"],F=["فاطمة","مريم","نور","سلمى","هند","آية"],L=["حسن","ابراهيم","السيد","عادل","محمود"];
+const ALL=["غسيل الأيدي","جاون","جوانتي","جوانتي معقم","ماسك","ماسك N95","فيس شيلد","غطاء رأس"];
+function openPatient(dept,room){
+let list=DATA[dept]||DATA["قسم الباطنة"]; let base=list[Math.floor(Math.random()*list.length)];
+let isF=Math.random()>0.5; let name=(isF?F[Math.floor(Math.random()*F.length)]:M[Math.floor(Math.random()*M.length)])+" "+L[Math.floor(Math.random()*L.length)];
+cur={...base,name,gender:isF?"👩 سيدة":"👨 رجل",age:22+Math.floor(Math.random()*55),room,dept};
+ppePicked=[]; stepIdx=0;
+document.getElementById('pName').innerText=cur.gender+" "+name+" - "+cur.age+" سنة";
+document.getElementById('pInfo').innerHTML=`<span class="badge" style="background:#0ea5e9">${dept} - غرفة ${room}</span>`;
+document.getElementById('pDiag').innerText=base.diag; document.getElementById('pNeed').innerText=base.need;
+let a=document.getElementById('ppeArea'); a.innerHTML="";
+ALL.forEach(p=>{let s=document.createElement('span'); s.className='ppe'; s.innerText=p; s.onclick=()=>{if(ppePicked.includes(p))return; ppePicked.push(p); s.classList.add('sel'); document.getElementById('pLog').innerText="اخترتي: "+ppePicked.join(" ➡ ")}; a.appendChild(s);});
+document.getElementById('procArea').style.display='none'; document.getElementById('pLog').innerText="البسي الواقيات بالترتيب الصح...";
+document.getElementById('pat').classList.add('open');
+}
+function confirmPPE(){
+let need=cur.ppe; let ok=ppePicked.length===need.length&&need.every((v,i)=>ppePicked[i]===v);
+if(ok){score++; upd(); toast("✅ واقيات صح بالترتيب! +1"); document.getElementById('procArea').style.display='block'; renderSteps();}
+else{score--; upd(); toast("❌ ترتيب غلط! -1 الصح: "+need.join(" ➡ ")); document.getElementById('pLog').innerText="الصح: "+need.join(" ➡ ")+" - اختاري من الأول تاني"; ppePicked=[]; document.querySelectorAll('.ppe').forEach(e=>e.classList.remove('sel'));}
+}
+function renderSteps(){
+let el=document.getElementById('stepsArea'); el.innerHTML="";
+cur.steps.forEach(s=>{let d=document.createElement('div'); d.className='step'; d.innerText=s; d.onclick=()=>{if(s===cur.steps[stepIdx]){d.classList.add('done'); stepIdx++; if(stepIdx===cur.steps.length){score+=2; cured++; upd(); toast("🎉 المريض خف وخرج! +2 - دخل مريض جديد"); setTimeout(()=>{closeO('pat'); setScene(IMG.room,"📍 "+cur.dept+" - غرفة "+cur.room,"المريض خف وخرج 🎉","دخل مريض جديد مكانه في نفس الغرفة. كملي؟",[{text:"عالجي المريض الجديد 🚪",cls:"green",fn:chooseRoom},{text:"ارجعي لريسبشن القسم",cls:"white",fn:()=>goDept(cur.dept)}]);},1200);}} else{score--; upd(); toast("❌ ترتيب غلط! -1");}}; el.appendChild(d);});
+}
+start();
+</script></body></html>
