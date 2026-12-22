@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>مستشفى توما - محاكاة حقيقية</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma;background:#1a2a3a;overflow:hidden}
+.screen{display:none;height:100vh}.screen.active{display:block}
+#select{padding:16px;background:#e0f2fe;overflow:auto}
+.chars{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chars button{background:#fff;border:none;border-radius:18px;padding:8px}
+.chars button.sel{outline:4px solid #0ea5e9}
+.chars img{width:100%;height:190px;object-fit:contain}
+.big{width:100%;background:#0ea5e9;color:#fff;border:none;padding:16px;border-radius:16px;font-size:19px;font-weight:bold;margin-top:12px}
+/* الطرقة */
+#hall{position:relative;background:linear-gradient(#2b4a67,#3a5a7a 60%,#8a6a4a 60%,#6b4f35);overflow:hidden}
+.topbar{position:absolute;top:0;right:0;left:0;background:rgba(0,0,0,.55);color:#fff;padding:10px;display:flex;justify-content:space-between;z-index:10}
+.topbar img{width:38px;height:38px;object-fit:contain;background:#fff;border-radius:50%}
+#floorNum{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:#111;color:#ff4444;font-size:28px;font-weight:bold;padding:4px 18px;border-radius:10px;z-index:5}
+#elevDoor{position:absolute;top:90px;right:22px;width:150px;height:320px;background:#cbd5e1;border:6px solid #0f172a;border-radius:8px;overflow:hidden;z-index:2}
+#doorL,#doorR{position:absolute;top:0;width:50%;height:100%;background:linear-gradient(#94a3b8,#e2e8f0);transition:1s}
+#doorL{left:0;border-right:2px solid #334155}#doorR{right:0;border-left:2px solid #334155}
+#elevDoor.open #doorL{left:-48%}#elevDoor.open #doorR{right:-48%}
+#elevLabel{position:absolute;top:70px;right:35px;background:#facc15;padding:4px 12px;border-radius:8px;font-weight:bold;z-index:3}
+#char{position:absolute;bottom:110px;left:20px;width:110px;transition:left .15s;z-index:4;filter:drop-shadow(0 8px 8px rgba(0,0,0,.4))}
+#char.walk{animation:walk .3s infinite alternate}
+@keyframes walk{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-6px) rotate(2deg)}}
+#clock{position:absolute;top:90px;left:20px;background:#fff;width:70px;height:70px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;border:4px solid #0f172a}
+#sign{position:absolute;top:190px;left:20px;background:#facc15;padding:8px 14px;border-radius:8px;font-weight:bold;border:3px solid #000}
+.controls{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:space-between;padding:0 12px;z-index:10}
+.joy{width:72px;height:72px;border-radius:50%;background:#fff;font-size:32px;border:none;box-shadow:0 4px 0 #999}
+#enterBtn{position:absolute;bottom:110px;right:50%;transform:translateX(50%);background:#22c55e;color:#fff;border:none;padding:12px 20px;border-radius:20px;font-weight:bold;font-size:17px;display:none;z-index:10;box-shadow:0 4px 0 #15803d}
+#msg{position:absolute;bottom:100px;left:0;right:0;text-align:center;color:#fff;font-weight:bold;text-shadow:0 2px 4px #000}
+/* جوه الاسانسير */
+#inside{background:#94a3b8;position:relative}
+#panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#e2e8f0;border:6px solid #0f172a;border-radius:22px;padding:16px;width:180px;text-align:center}
+#panel button{display:block;width:78px;height:78px;margin:8px auto;border-radius:50%;font-size:32px;font-weight:bold;background:#fff;border:4px solid #0f172a}
+#panel button.hit{background:#facc15;box-shadow:0 0 0 8px rgba(250,204,21,.4);transform:scale(1.15)}
+#hand{position:absolute;font-size:70px;right:18px;top:38%;display:none;z-index:5}
+#insideMsg{position:absolute;top:70px;left:0;right:0;text-align:center;color:#fff;font-weight:bold;font-size:19px;text-shadow:0 2px 4px #000}
+</style></head>
+<body>
+
+<div id="select" class="screen active">
+<h2 style="text-align:center">🏥 مستشفى توما - اختاري شخصيتك</h2>
+<div class="chars">
+<button onclick="pick('doctor_f','دكتورة',this)"><img src="doctor_f.png"><b>دكتورة 👩‍⚕️</b></button>
+<button onclick="pick('doctor_m','دكتور',this)"><img src="doctor_m.png"><b>دكتور 👨‍⚕️</b></button>
+<button onclick="pick('nurse_f','ممرضة',this)"><img src="nurse_f.png"><b>ممرضة 👩‍⚕️</b></button>
+<button onclick="pick('nurse_m','ممرض',this)"><img src="nurse_m.png"><b>ممرض 👨‍⚕️</b></button>
+</div><button class="big" onclick="startGame()">ادخلي المستشفى ▶️</button>
+<p style="text-align:center;color:#666">امشي بالزراير لحد الأسانسير، ادخلي، ودوسي على الدور</p>
+</div>
+
+<div id="hall" class="screen">
+<div class="topbar"><span><img id="hImg"> <b id="hName"></b></span><span>📍 الطرقة - الدور <span id="curFloor">1</span></span></div>
+<div id="floorNum">1</div>
+<div id="clock">🕐</div><div id="sign">البواب 👨‍💼</div>
+<div id="elevLabel">🛗 أسانسير</div>
+<div id="elevDoor"><div id="doorL"></div><div id="doorR"></div></div>
+<img id="char" src="nurse_f.png">
+<div id="msg">امشي يمين لحد ما توصلي للأسانسير ➡️</div>
+<button id="enterBtn" onclick="enterElev()">ادخلي الأسانسير 🛗</button>
+<div class="controls"><button class="joy" onmousedown="move(-1)" ontouchstart="move(-1)" onmouseup="stop()" ontouchend="stop()">◀️</button><button class="joy" onclick="interact()">👆</button><button class="joy" onmousedown="move(1)" ontouchstart="move(1)" onmouseup="stop()" ontouchend="stop()">▶️</button></div>
+</div>
+
+<div id="inside" class="screen">
+<div class="topbar"><span>🛗 جوه الأسانسير</span><span>دوسي على الدور</span></div>
+<div id="insideMsg">دوسي على القسم اللي عايزة تروحيه 👆</div>
+<div id="panel">
+<button onclick="pressFloor(7,this)">7</button>
+<button onclick="pressFloor(6,this)">6</button>
+<button onclick="pressFloor(5,this)">5</button>
+<button onclick="pressFloor(4,this)">4</button>
+<button onclick="pressFloor(3,this)">3</button>
+<button onclick="pressFloor(2,this)">2</button>
+<button onclick="pressFloor(1,this)">1</button>
+</div><div id="hand">👆</div>
+<button class="big" style="position:absolute;bottom:20px;left:12px;right:12px;width:auto" onclick="exitElev()">اخرجي من الأسانسير 🚪</button>
+</div>
+
+<script>
+let char='nurse_f', charName='ممرضة', pos=20, timer=null, cur=1;
+let floors={1:'🚨 طوارئ',2:'🛏️ عناية',3:'👶 أطفال',4:'🦴 عظام',5:'❤️ قلب',6:'🧠 مخ',7:'🏥 عمليات'};
+function pick(c,n,el){char=c;charName=n;document.querySelectorAll('.chars button').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+function startGame(){document.getElementById('char').src=char+'.png';document.getElementById('hImg').src=char+'.png';document.getElementById('hName').innerText=charName;show('hall');}
+function move(dir){stop();document.getElementById('char').classList.add('walk');timer=setInterval(()=>{pos+=dir*8;if(pos<5)pos=5;if(pos>window.innerWidth-160)pos=window.innerWidth-160;document.getElementById('char').style.left=pos+'px';checkNear();},40);}
+function stop(){clearInterval(timer);document.getElementById('char').classList.remove('walk');}
+function checkNear(){let doorX=window.innerWidth-180;let near=Math.abs(pos-doorX)<60;document.getElementById('enterBtn').style.display=near?'block':'none';document.getElementById('msg').innerText=near?'وصلتي! دوسي ادخلي الأسانسير 🛗':'امشي يمين لحد ما توصلي للأسانسير ➡️';}
+function interact(){if(document.getElementById('enterBtn').style.display=='block')enterElev();}
+function enterElev(){document.getElementById('elevDoor').classList.add('open');document.getElementById('msg').innerText='الأسانسير فتح... ادخلي!';setTimeout(()=>{show('inside');document.getElementById('hand').style.display='block';},900);}
+function pressFloor(n,btn){document.querySelectorAll('#panel button').forEach(b=>b.classList.remove('hit'));btn.classList.add('hit');document.getElementById('insideMsg').innerText='دوستي على '+n+' - '+floors[n]+' ... طالعين! ⬆️';document.getElementById('hand').style.top=(btn.offsetTop+40)+'px';setTimeout(()=>{cur=n;document.getElementById('curFloor').innerText=n;document.getElementById('floorNum').innerText=n;alert('وصلتي الدور '+n+' - '+floors[n]+' 🎉');exitElev();},1200);}
+function exitElev(){document.getElementById('elevDoor').classList.remove('open');document.getElementById('hand').style.display='none';pos=20;document.getElementById('char').style.left=pos+'px';document.getElementById('msg').innerText='وصلتي '+floors[cur]+' - كملي شغلك هنا ❤️';show('hall');}
+</script></body></html>
